@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stickman Clash Mobile</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            margin: 0;
+            padding: 0;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            background: #1a1a24;
+            display: block;
+        }
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(10, 10, 15, 0.85);
+            color: #fff;
+            z-index: 10;
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            color: #ff4757;
+            text-shadow: 0 0 10px rgba(255,71,87,0.5);
+        }
+        .btn {
+            background: #2ed573;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 25px;
+            margin: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        .btn-danger { background: #ff4757; }
+        .btn-sec { background: #1e90ff; }
+        .flex-row { display: flex; flex-row: row; gap: 10px; }
+        
+        /* Mobile Split Touch Zones */
+        .touch-zone {
+            position: absolute;
+            width: 50vw;
+            height: 50vh;
+            pointer-events: auto;
+            z-index: 5;
+        }
+        #zone-p1 { top: 0; left: 0; }
+        #zone-p2 { top: 0; right: 0; }
+        #zone-p3 { bottom: 0; left: 0; }
+        #zone-p4 { bottom: 0; right: 0; }
+
+        .d-pad, .action-pad {
+            position: absolute;
+            display: flex;
+            gap: 6px;
+        }
+        .ctrl-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.25);
+            border: 2px solid rgba(255,255,255,0.4);
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .ctrl-btn:active { background: rgba(255,255,255,0.6); }
+
+        /* HUD top bar */
+        #hud {
+            position: absolute;
+            top: 5px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            pointer-events: none;
+            z-index: 6;
+        }
+        .player-hud {
+            width: 22%;
+            background: rgba(0,0,0,0.5);
+            padding: 4px;
+            border-radius: 6px;
+        }
+        .bar {
+            height: 8px;
+            border-radius: 4px;
+            margin-top: 2px;
+        }
+        .hp-bar { background: #ff4757; width: 100%; transition: width 0.1s; }
+        .sp-bar { background: #1e90ff; width: 100%; transition: width 0.1s; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud">
+        <div class="player-hud" id="hud-p1">
+            <div style="color:#ff4757; font-weight:bold; font-size:12px;">P1 Red</div>
+            <div class="bar"><div class="hp-bar" id="hp-p1"></div></div>
+            <div class="bar"><div class="sp-bar" id="sp-p1"></div></div>
+        </div>
+        <div class="player-hud" id="hud-p2">
+            <div style="color:#1e90ff; font-weight:bold; font-size:12px;">P2 Blue</div>
+            <div class="bar"><div class="hp-bar" id="hp-p2"></div></div>
+            <div class="bar"><div class="sp-bar" id="sp-p2"></div></div>
+        </div>
+        <div class="player-hud" id="hud-p3">
+            <div style="color:#2ed573; font-weight:bold; font-size:12px;">P3 Green</div>
+            <div class="bar"><div class="hp-bar" id="hp-p3"></div></div>
+            <div class="bar"><div class="sp-bar" id="sp-p3"></div></div>
+        </div>
+        <div class="player-hud" id="hud-p4">
+            <div style="color:#ffa502; font-weight:bold; font-size:12px;">P4 Yellow</div>
+            <div class="bar"><div class="hp-bar" id="hp-p4"></div></div>
+            <div class="bar"><div class="sp-bar" id="sp-p4"></div></div>
+        </div>
+    </div>
+
+    <div id="main-menu" class="overlay">
+        <h1>STICKMAN CLASH 4P</h1>
+        <div class="flex-row">
+            <button class="btn" onclick="startGame(2)">2 Players</button>
+            <button class="btn" onclick="startGame(4)">4 Players (Brawl)</button>
+        </div>
+        <button class="btn btn-sec" onclick="toggleSettings()">Settings / Low Spec Mode</button>
+    </div>
+
+    <div id="victory-screen" class="overlay" style="display:none;">
+        <h1 id="winnerText">PLAYER 1 WINS!</h1>
+        <button class="btn" onclick="returnToMenu()">Main Menu</button>
+    </div>
+</div>
+
+<script>
+// --- CANVAS & GRAPHICS SETUP ---
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let W = 960, H = 540;
+let lowSpec = false;
+let gameRunning = false;
+let players = [];
+let particles = [];
+let platforms = [];
+let cameraShake = 0;
+
+function resizeCanvas() {
+    const aspect = 16 / 9;
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    if (w / h > aspect) { w = h * aspect; } else { h = w / aspect; }
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+// --- INPUT SYSTEM (Keyboard + Touch Split) ---
+const keys = {};
+window.addEventListener("keydown", e => keys[e.code] = true);
+window.addEventListener("keyup", e => keys[e.code] = false);
+
+// Setup Quad Touch Controls mapping to 4 distinct on-screen players
+function setupTouchControls() {
+    const container = document.getElementById("game-container");
+    const zones = ['p1', 'p2', 'p3', 'p4'];
+    zones.forEach((id, idx) => {
+        let el = document.createElement("div");
+        el.className = "touch-zone";
+        el.id = `zone-${id}`;
+        
+        // Touch HUD layout depending on screen quadrants
+        el.innerHTML = `
+            <div style="position:relative; width:100%; height:100%;">
+                <div class="d-pad" style="bottom:10px; left:10px;">
+                    <div class="ctrl-btn" id="btn-${idx}-L">◄</div>
+                    <div class="ctrl-btn" id="btn-${idx}-R">►</div>
+                    <div class="ctrl-btn" id="btn-${idx}-U">▲</div>
+                </div>
+                <div class="action-pad" style="bottom:10px; right:10px;">
+                    <div class="ctrl-btn" id="btn-${idx}-ATK" style="background:rgba(255,71,87,0.4)">ATK</div>
+                    <div class="ctrl-btn" id="btn-${idx}-SPC" style="background:rgba(255,165,2,0.4)">SPC</div>
+                    <div class="ctrl-btn" id="btn-${idx}-BLK" style="background:rgba(30,144,255,0.4)">DEF</div>
+                </div>
+            </div>`;
+        container.appendChild(el);
+
+        // Bind Touch Events
+        const bindTouch = (btnId, keyState) => {
+            let target = el.querySelector(`#${btnId}`);
+            if(!target) return;
+            target.addEventListener("touchstart", (e) => { e.preventDefault(); keys[keyState] = true; });
+            target.addEventListener("touchend", (e) => { e.preventDefault(); keys[keyState] = false; });
+        };
+
+        bindTouch(`btn-${idx}-L`, `P${idx+1}_LEFT`);
+        bindTouch(`btn-${idx}-R`, `P${idx+1}_RIGHT`);
+        bindTouch(`btn-${idx}-U`, `P${idx+1}_UP`);
+        bindTouch(`btn-${idx}-ATK`, `P${idx+1}_ATK`);
+        bindTouch(`btn-${idx}-SPC`, `P${idx+1}_SPC`);
+        bindTouch(`btn-${idx}-BLK`, `P${idx+1}_BLK`);
+    });
+}
+setupTouchControls();
+
+// --- GAME OBJECTS ---
+const COLORS = ['#ff4757', '#1e90ff', '#2ed573', '#ffa502'];
+
+class Stickman {
+    constructor(id, x, y, color) {
+        this.id = id;
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.color = color;
+        this.radius = 12;
+        this.hp = 100;
+        this.sp = 100;
+        this.isGrounded = false;
+        this.facingLeft = id % 2 !== 0;
+        this.blocking = false;
+        this.attacking = false;
+        this.attackCooldown = 0;
+        this.specialCooldown = 0;
+        this.animTimer = 0;
+    }
+
+    update(inputs) {
+        if (this.hp <= 0) return;
+
+        // Stamina Recovery
+        if (this.sp < 100) this.sp += 0.2;
+
+        // Reset state
+        this.blocking = false;
+
+        // Controls Map
+        if (inputs.left) { this.vx = -4; this.facingLeft = true; }
+        else if (inputs.right) { this.vx = 4; this.facingLeft = false; }
+        else { this.vx *= 0.7; }
+
+        if (inputs.up && this.isGrounded) {
+            this.vy = -11;
+            this.isGrounded = false;
+        }
+
+        if (inputs.block && this.sp > 5) {
+            this.blocking = true;
+            this.vx *= 0.3;
+            this.sp -= 0.3;
+        }
+
+        if (inputs.attack && this.attackCooldown <= 0) {
+            this.attack();
+        }
+
+        if (inputs.special && this.specialCooldown <= 0 && this.sp >= 30) {
+            this.specialAttack();
+        }
+
+        // Apply Physics
+        this.vy += 0.5; // Gravity
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Cooldown Timers
+        if (this.attackCooldown > 0) this.attackCooldown--;
+        if (this.specialCooldown > 0) this.specialCooldown--;
+
+        // Collision with Arena Platforms
+        this.isGrounded = false;
+        platforms.forEach(p => {
+            if (this.x > p.x && this.x < p.x + p.w && this.y + 24 >= p.y && this.y + 24 <= p.y + p.h && this.vy >= 0) {
+                this.isGrounded = true;
+                this.vy = 0;
+                this.y = p.y - 24;
+            }
+        });
+
+        // Screen Boundaries
+        if (this.x < 20) this.x = 20;
+        if (this.x > W - 20) this.x = W - 20;
+        if (this.y > H + 50) this.takeDamage(100); // Blast Zone / Ring-out death
+
+        this.animTimer += Math.abs(this.vx) + 0.1;
+    }
+
+    attack() {
+        this.attacking = true;
+        this.attackCooldown = 18;
+        let reach = this.facingLeft ? -35 : 35;
+        
+        // Spawn Attack Effect Particles
+        createParticle(this.x + reach, this.y, this.color, 4);
+
+        players.forEach(p => {
+            if (p !== this && p.hp > 0) {
+                let dist = Math.hypot((this.x + reach) - p.x, this.y - p.y);
+                if (dist < 30) {
+                    let dmg = p.blocking ? 3 : 12;
+                    let kb = p.blocking ? 3 : 8;
+                    p.takeDamage(dmg, this.facingLeft ? -kb : kb);
+                    cameraShake = 5;
+                }
+            }
+        });
+    }
+
+    specialAttack() {
+        this.sp -= 30;
+        this.specialCooldown = 60;
+        let dir = this.facingLeft ? -1 : 1;
+        
+        // Fireball projectile/beam attack
+        for(let i = 1; i <= 5; i++) {
+            setTimeout(() => {
+                let projX = this.x + (i * 35 * dir);
+                createParticle(projX, this.y - 5, this.color, 12);
+                players.forEach(p => {
+                    if (p !== this && p.hp > 0 && Math.hypot(projX - p.x, this.y - p.y) < 35) {
+                        p.takeDamage(18, dir * 12);
+                        cameraShake = 10;
+                    }
+                });
+            }, i * 40);
+        }
+    }
+
+    takeDamage(amount, knockbackX = 0) {
+        this.hp -= amount;
+        if (this.hp < 0) this.hp = 0;
+        this.vx += knockbackX;
+        this.vy -= Math.abs(knockbackX) * 0.4;
+        createParticle(this.x, this.y, "#ffffff", 6);
+    }
+
+    draw() {
+        if (this.hp <= 0) return;
+
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+
+        let headY = this.y - 18;
+        let legSwing = Math.sin(this.animTimer) * 10;
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(this.x, headY, this.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Body
+        ctx.beginPath();
+        ctx.moveTo(this.x, headY + this.radius);
+        ctx.lineTo(this.x, this.y + 10);
+        ctx.stroke();
+
+        // Arms (Blocking or Attack stance)
+        ctx.beginPath();
+        ctx.moveTo(this.x, headY + 16);
+        if (this.blocking) {
+            ctx.lineTo(this.x + (this.facingLeft ? -12 : 12), this.y - 5);
+        } else if (this.attackCooldown > 10) {
+            ctx.lineTo(this.x + (this.facingLeft ? -25 : 25), this.y + 2);
+        } else {
+            ctx.lineTo(this.x - 10, this.y + 2);
+            ctx.moveTo(this.x, headY + 16);
+            ctx.lineTo(this.x + 10, this.y + 2);
+        }
+        ctx.stroke();
+
+        // Legs
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y + 10);
+        ctx.lineTo(this.x - 8 + legSwing, this.y + 24);
+        ctx.moveTo(this.x, this.y + 10);
+        ctx.lineTo(this.x + 8 - legSwing, this.y + 24);
+        ctx.stroke();
+    }
+}
+
+// --- PARTICLE SYSTEM ---
+function createParticle(x, y, color, count) {
+    if (lowSpec) count = Math.ceil(count / 2);
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8,
+            life: 1.0,
+            color: color
+        });
+    }
+}
+
+function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.05;
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+        } else {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.life;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, lowSpec ? 2 : 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+}
+
+// --- GAME LOOP & MAP SETUP ---
+function loadArena() {
+    platforms = [
+        { x: 100, y: 420, w: 760, h: 20 }, // Main ground
+        { x: 200, y: 300, w: 180, h: 15 }, // Left platform
+        { x: 580, y: 300, w: 180, h: 15 }, // Right platform
+        { x: 390, y: 200, w: 180, h: 15 }  // Top center platform
+    ];
+}
+
+function getInputs(pNum) {
+    // Keyboard map (P1: WASD+F/G/H, P2: Arrows+K/L/;) fallback combined with Touch state
+    if (pNum === 1) {
+        return {
+            left: keys['KeyA'] || keys['P1_LEFT'],
+            right: keys['KeyD'] || keys['P1_RIGHT'],
+            up: keys['KeyW'] || keys['P1_UP'],
+            attack: keys['KeyF'] || keys['P1_ATK'],
+            special: keys['KeyG'] || keys['P1_SPC'],
+            block: keys['KeyH'] || keys['P1_BLK']
+        };
+    } else if (pNum === 2) {
+        return {
+            left: keys['ArrowLeft'] || keys['P2_LEFT'],
+            right: keys['ArrowRight'] || keys['P2_RIGHT'],
+            up: keys['ArrowUp'] || keys['P2_UP'],
+            attack: keys['KeyK'] || keys['P2_ATK'],
+            special: keys['KeyL'] || keys['P2_SPC'],
+            block: keys['Semicolon'] || keys['P2_BLK']
+        };
+    } else {
+        return {
+            left: keys[`P${pNum}_LEFT`],
+            right: keys[`P${pNum}_RIGHT`],
+            up: keys[`P${pNum}_UP`],
+            attack: keys[`P${pNum}_ATK`],
+            special: keys[`P${pNum}_SPC`],
+            block: keys[`P${pNum}_BLK`]
+        };
+    }
+}
+
+function startGame(playerCount) {
+    document.getElementById("main-menu").style.display = "none";
+    document.getElementById("victory-screen").style.display = "none";
+    
+    loadArena();
+    players = [];
+    const spawnX = [200, 760, 300, 660];
+
+    for (let i = 0; i < 4; i++) {
+        let active = i < playerCount;
+        let hud = document.getElementById(`hud-p${i+1}`);
+        let zone = document.getElementById(`zone-p${i+1}`);
+        
+        if (active) {
+            players.push(new Stickman(i + 1, spawnX[i], 350, COLORS[i]));
+            hud.style.opacity = "1";
+            zone.style.display = "block";
+        } else {
+            hud.style.opacity = "0.2";
+            zone.style.display = "none";
+        }
+    }
+    
+    gameRunning = true;
+    requestAnimationFrame(gameLoop);
+}
+
+function gameLoop() {
+    if (!gameRunning) return;
+
+    // Camera Shake Matrix
+    ctx.save();
+    if (cameraShake > 0) {
+        let rx = (Math.random() - 0.5) * cameraShake;
+        let ry = (Math.random() - 0.5) * cameraShake;
+        ctx.translate(rx, ry);
+        cameraShake *= 0.85;
+        if (cameraShake < 0.5) cameraShake = 0;
+    }
+
+    // Clear Canvas
+    ctx.fillStyle = "#161621";
+    ctx.fillRect(0, 0, W, H);
+
+    // Render Arenas
+    ctx.fillStyle = "#2c2c3e";
+    platforms.forEach(p => ctx.fillRect(p.x, p.y, p.w, p.h));
+
+    // Update & Render Players
+    let alivePlayers = [];
+    players.forEach((p, idx) => {
+        p.update(getInputs(idx + 1));
+        p.draw();
+        
+        // Update HUD
+        document.getElementById(`hp-p${idx+1}`).style.width = `${p.hp}%`;
+        document.getElementById(`sp-p${idx+1}`).style.width = `${p.sp}%`;
+
+        if (p.hp > 0) alivePlayers.push(p);
+    });
+
+    updateParticles();
+    ctx.restore();
+
+    // Check Match Over
+    if (alivePlayers.length <= 1 && players.length > 1) {
+        gameRunning = false;
+        let winnerText = alivePlayers.length === 1 ? `PLAYER ${alivePlayers[0].id} WINS!` : "DRAW GAME!";
+        document.getElementById("winnerText").innerText = winnerText;
+        document.getElementById("winnerText").style.color = alivePlayers.length === 1 ? alivePlayers[0].color : "#fff";
+        document.getElementById("victory-screen").style.display = "flex";
+        return;
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+function toggleSettings() {
+    lowSpec = !lowSpec;
+    alert(`Low Spec Mode: ${lowSpec ? "ENABLED (Higher performance on low-end phones)" : "DISABLED"}`);
+}
+
+function returnToMenu() {
+    gameRunning = false;
+    document.getElementById("victory-screen").style.display = "none";
+    document.getElementById("main-menu").style.display = "flex";
+}
+</script>
+</body>
+</html>
